@@ -2,12 +2,12 @@
 
 Sistema de tickets de soporte técnico con React (Vite), Node.js (Express) y SQLite.
 
-Este README cubre hasta la **Fase 2**: autenticación (JWT + bcrypt) y rutas de tickets en el servidor.
+La interfaz permite registrarse, iniciar sesión y gestionar tickets según el rol de la cuenta.
 
 ## Requisitos
 
 - Windows 10 o 11
-- [Node.js](https://nodejs.org/) v20 o superior (incluye `npm`)
+- [Node.js](https://nodejs.org/) 22.13 o superior (incluye `npm`)
 - PowerShell
 
 Comprueba las versiones:
@@ -96,7 +96,7 @@ cd C:\ruta\a\helpdesk-ia\client
 npm run dev
 ```
 
-Abre en el navegador la URL que muestre Vite (normalmente `http://localhost:5173`). El frontend de tickets/login se hará en una fase posterior.
+Abre en el navegador la URL que muestre Vite (normalmente `http://localhost:5173`).
 
 ## Scripts útiles
 
@@ -107,19 +107,35 @@ Abre en el navegador la URL que muestre Vite (normalmente `http://localhost:5173
 | `server` | `npm run dev`  | Express con recarga automática (nodemon)      |
 | `server` | `npm start`    | Express sin recarga automática                |
 
-## API (Fase 2)
+## Habilitar una cuenta técnica
+
+Registra una cuenta normal. Desde `server`, un administrador con acceso local a la base de datos puede promoverla:
+
+```powershell
+node scripts/promover-tecnico.js correo@ejemplo.com
+```
+
+Vuelve a iniciar sesión para actualizar el rol en la interfaz. Si la base ya estaba en uso, revisa las cuentas técnicas existentes, porque las versiones anteriores permitían elegir ese rol en el registro.
+
+Para incluir las operaciones de técnico en la prueba de la API:
+
+```powershell
+.\probar-api.ps1 -Tecnico (Get-Credential)
+```
+
+## API
 
 Todas las rutas de tickets llevan el encabezado `Authorization: Bearer <token>` que devuelven registro e inicio de sesión.
 
 | Método | Ruta | Quién | Qué hace |
 |--------|------|--------|----------|
-| POST | `/api/auth/register` | público | Crear cuenta (`usuario` o `tecnico`) |
+| POST | `/api/auth/register` | público | Crear una cuenta con rol `usuario` |
 | POST | `/api/auth/login` | público | Iniciar sesión y obtener token |
 | GET | `/api/auth/me` | con token | Ver el usuario del token |
 | POST | `/api/tickets` | con token | Crear ticket (queda asociado a quien lo crea) |
 | GET | `/api/tickets` | con token | Listar: el usuario ve los suyos; el técnico ve todos |
 | GET | `/api/tickets/:id` | con token | Ver un ticket (mismas reglas) |
-| PATCH | `/api/tickets/:id/estado` | con token | Cambiar estado: `abierto`, `en_proceso`, `resuelto` |
+| PATCH | `/api/tickets/:id/estado` | técnico con token | Cambiar estado: `abierto`, `en_proceso`, `resuelto` |
 
 ## Base de datos
 
@@ -137,4 +153,4 @@ El archivo `.db` está en `.gitignore`.
 ## Notas
 
 - No subas archivos `.env` ni `node_modules`.
-- Aún no hay pantallas de login/tickets en React ni inteligencia artificial (Fase 3 en adelante).
+- El sistema aún no incluye funciones de inteligencia artificial.

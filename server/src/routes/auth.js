@@ -5,7 +5,6 @@ const { getDatabase } = require("../db");
 const { authRequired, publicUser } = require("../middleware/auth");
 
 const router = express.Router();
-const ROLES = ["usuario", "tecnico"];
 
 function crearToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
@@ -30,9 +29,8 @@ router.post("/register", (req, res) => {
     return res.status(400).json({ error: "La contraseña debe tener al menos 6 caracteres." });
   }
 
-  const rolFinal = role || "usuario";
-  if (!ROLES.includes(rolFinal)) {
-    return res.status(400).json({ error: 'El rol debe ser "usuario" o "tecnico".' });
+  if (role !== undefined && role !== "usuario") {
+    return res.status(400).json({ error: "El registro público solo permite cuentas de usuario." });
   }
 
   const db = getDatabase();
@@ -44,7 +42,7 @@ router.post("/register", (req, res) => {
   const hash = bcrypt.hashSync(password, 10);
   const result = db
     .prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)")
-    .run(name.trim(), email.toLowerCase().trim(), hash, rolFinal);
+    .run(name.trim(), email.toLowerCase().trim(), hash, "usuario");
 
   const user = db
     .prepare("SELECT id, name, email, role, created_at FROM users WHERE id = ?")
@@ -57,7 +55,7 @@ router.post("/register", (req, res) => {
 router.post("/login", (req, res) => {
   const { email, password } = req.body || {};
 
-  if (!emailValido(email) || !password) {
+  if (!emailValido(email) || typeof password !== "string" || !password) {
     return res.status(400).json({ error: "Correo y contraseña son obligatorios." });
   }
 
