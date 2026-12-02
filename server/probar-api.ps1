@@ -3,21 +3,25 @@
 # 2) Ejecuta este archivo:  .\probar-api.ps1
 #    O copia cada bloque y pegalo en PowerShell.
 
+param(
+  [PSCredential]$Tecnico
+)
+
 $ErrorActionPreference = "Stop"
 $base = "http://localhost:3001/api"
 
 Write-Host "=== Salud de la API ===" -ForegroundColor Cyan
 Invoke-RestMethod "$base/health"
 
-function Register-OrLogin($name, $email, $password, $role) {
+function Register-OrLogin($name, $email, $password) {
   try {
     return Invoke-RestMethod -Method Post -Uri "$base/auth/register" -ContentType "application/json" -Body (@{
       name     = $name
       email    = $email
       password = $password
-      role     = $role
     } | ConvertTo-Json)
   } catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 409) { throw }
     Write-Host "  (Ya existia ${email}, se inicia sesion)" -ForegroundColor Yellow
     return Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType "application/json" -Body (@{
       email    = $email
@@ -28,16 +32,10 @@ function Register-OrLogin($name, $email, $password, $role) {
 
 # ---------- Registro ----------
 Write-Host "`n=== Registrar un usuario (rol usuario) ===" -ForegroundColor Cyan
-$ana = Register-OrLogin "Ana Usuario" "ana@example.com" "secret1" "usuario"
-$ana | ConvertTo-Json -Depth 5
+$ana = Register-OrLogin "Ana Usuario" "ana@example.com" "secret1"
+$ana.user | ConvertTo-Json -Depth 5
 $tokenAna = $ana.token
 $headersAna = @{ Authorization = "Bearer $tokenAna" }
-
-Write-Host "`n=== Registrar un tecnico ===" -ForegroundColor Cyan
-$teo = Register-OrLogin "Teo Tecnico" "teo@example.com" "secret1" "tecnico"
-$teo | ConvertTo-Json -Depth 5
-$tokenTeo = $teo.token
-$headersTeo = @{ Authorization = "Bearer $tokenTeo" }
 
 Write-Host "`n=== Iniciar sesion (Ana) ===" -ForegroundColor Cyan
 $loginAna = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType "application/json" -Body (@{
@@ -65,13 +63,26 @@ Write-Host "`n=== Ana ve UN ticket ===" -ForegroundColor Cyan
 Invoke-RestMethod -Uri "$base/tickets/$ticketId" -Headers $headersAna | ConvertTo-Json -Depth 5
 
 Write-Host "`n=== Otro usuario NO debe ver el ticket de Ana ===" -ForegroundColor Cyan
-$luis = Register-OrLogin "Luis Usuario" "luis@example.com" "secret1" "usuario"
+$luis = Register-OrLogin "Luis Usuario" "luis@example.com" "secret1"
 $headersLuis = @{ Authorization = "Bearer $($luis.token)" }
 try {
   Invoke-RestMethod -Uri "$base/tickets/$ticketId" -Headers $headersLuis
+  throw "El ticket de Ana fue visible para otro usuario."
 } catch {
+  if ([int]$_.Exception.Response.StatusCode -ne 403) { throw }
   Write-Host "Correcto: Luis no puede ver el ticket de Ana (403)." -ForegroundColor Yellow
 }
+
+if (-not $Tecnico) {
+  Write-Host "Pruebas de usuario completadas."
+  return
+}
+
+$teo = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType "application/json" -Body (@{
+  email = $Tecnico.UserName
+  password = $Tecnico.GetNetworkCredential().Password
+} | ConvertTo-Json)
+$headersTeo = @{ Authorization = "Bearer $($teo.token)" }
 
 Write-Host "`n=== El tecnico ve TODOS los tickets ===" -ForegroundColor Cyan
 Invoke-RestMethod -Uri "$base/tickets" -Headers $headersTeo | ConvertTo-Json -Depth 5
