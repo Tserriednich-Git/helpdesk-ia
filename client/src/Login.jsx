@@ -8,7 +8,6 @@ export default function Login() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("usuario");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
@@ -18,7 +17,7 @@ export default function Login() {
     setCargando(true);
     try {
       const ruta = modoRegistro ? "/auth/register" : "/auth/login";
-      const body = modoRegistro ? { name, email, password, role } : { email, password };
+      const body = modoRegistro ? { name, email, password } : { email, password };
       const datos = await api(ruta, { method: "POST", body });
       guardarSesion(datos.token, datos.user);
       navigate("/");
@@ -49,15 +48,6 @@ export default function Login() {
           <label>Contraseña</label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
 
-          {modoRegistro && (
-            <>
-              <label>Rol</label>
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="usuario">Usuario</option>
-                <option value="tecnico">Técnico</option>
-              </select>
-            </>
-          )}
 
           {error && <div className="error">{error}</div>}
 
